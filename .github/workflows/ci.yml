@@ -5,6 +5,11 @@ on:
     branches: [develop, main]
   pull_request:
 
+# A newer push to the same branch or pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -12,6 +17,8 @@ jobs:
   sounds:
     name: Sounds
     runs-on: ubuntu-latest
+    # About twice its usual time, and at least a few minutes.
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,6 +53,8 @@ jobs:
   no-dependencies:
     name: No dependencies
     runs-on: ubuntu-latest
+    # About twice its usual time, and at least a few minutes.
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
