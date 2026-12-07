@@ -1,0 +1,19 @@
+name: Comments and docs
+
+# Comments and docs are ASCII only, use no "--" as a dash, and tell no history: the organisation's shared check, pinned
+# to a commit, over the whole repository. The lines that broke the rule when it came in are in check-comments.baseline.json,
+# which only shrinks.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  comments:
+    uses: coolms/.github/.github/workflows/comments.yml@a086eec3d3440c2d17b6738fba424242e7d8b389
+    with:
+      paths: .
