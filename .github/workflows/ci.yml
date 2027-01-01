@@ -47,6 +47,8 @@ jobs:
             against=none
           fi
           python3 tools/check.py --against "$against"
+      - name: Each master is what its recipe writes
+        run: python3 tools/synth.py --check
       - name: The check sees what it checks (each rule broken in a copy must answer FOUND)
         run: python3 tools/prove_check.py
 

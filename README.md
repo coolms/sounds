@@ -24,6 +24,7 @@ registry, in a client's settings and mutes, and in an Android app's notification
 | `dist/web/<kind>.ogg`, `dist/web/<kind>.m4a` | For browsers: Opus, and AAC for browsers that do not play Opus. |
 | `dist/android/raw/<kind>.ogg` | For an Android app's `res/raw`: Vorbis. |
 | `dist/ios/<kind>.caf` | For an iOS app's bundle: IMA4 (IMA ADPCM), which iOS plays as a notification sound, at about a quarter of linear PCM's size. Each file is under 30 seconds, as iOS requires. iOS cannot loop a notification sound, so the ring is its loop repeated to 20 seconds. |
+| `SOURCES.md` | Where each sound comes from, its licence, and every file made of it with its sha256. Written by `tools/check.py --write-list`. |
 | `dist/build.json` | What was built: each file's sha256, codec and length, the source it was built from, and the encoder. |
 | `tools/synth.py` | Makes the sources, each from a recipe in the file. Python standard library only. |
 | `tools/encode.py` | Encodes the sources into `dist/` with the encoder image. |
@@ -36,7 +37,7 @@ Never edit a file in `dist/` by hand. Change the source, then encode again.
 
 Every sound here is original: made for CoolMS by `tools/synth.py`, with no recorded or sampled material. The sounds
 and the code are under the MIT licence (`LICENSE`). `sounds.json` records the origin, licence and author of each
-sound. A sound that comes from elsewhere must be licensed for redistribution, and is recorded with `origin:
+sound, and `SOURCES.md` lists them with every file. A sound that comes from elsewhere must be licensed for redistribution, and is recorded with `origin:
 licensed`, its licence, and where it came from.
 
 ## Versions: `sound` and `build`
@@ -61,6 +62,7 @@ Each kind has two numbers in `sounds.json`:
 python3 tools/synth.py              # writes sources/ from the recipes
 python3 tools/synth.py --check      # writes nothing; says whether each source is what its recipe writes
 python3 tools/encode.py             # encodes sources/ into dist/ (needs Docker; builds the encoder image once)
+python3 tools/check.py --write-list # writes SOURCES.md; run it after every encode
 python3 tools/check.py              # checks the manifest, the sources and dist/ against origin/develop
 ```
 
@@ -70,9 +72,15 @@ with, and `--against none` says there is none (the first version).
 
 ## Using the sounds
 
-Take the files at a tag. This package publishes to no registry.
+```sh
+npm install --save-exact @coolms/sounds
+```
 
-- **Web:** `dist/web/<kind>.ogg`, with `dist/web/<kind>.m4a` as the fallback.
+The package holds files only: no code to import and no dependencies. `npm` names the newest version `latest`, a
+pre-release included, so pin an exact version. The masters and the encoder are in the repository alone;
+`tools/synth.py`, which makes the masters, is in the package too.
+
+- **Web:** `@coolms/sounds/dist/web/<kind>.ogg`, with `dist/web/<kind>.m4a` as the fallback.
 - **Android:** copy `dist/android/raw/` into the app's `res/raw/`. Name each notification channel after the kind and
   its `sound` number.
 - **iOS:** add `dist/ios/<kind>.caf` to the app bundle.
