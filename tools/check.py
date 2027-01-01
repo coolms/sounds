@@ -3,6 +3,7 @@
 not look is never folded into one that looked and found nothing).
 
     python3 tools/check.py [--against <git ref> | --against none]
+    python3 tools/check.py --write-list      write SOURCES.md from sounds.json and dist/build.json
 
 Rules:
   kinds      sounds.json holds exactly the six kinds: ring, message, visitor, task, mail, bell.
@@ -12,6 +13,8 @@ Rules:
   sources    each source exists, is mono 16-bit PCM WAV, and its sha256 and duration are the entry's.
   dist       dist/build.json names every built file of every kind (web ogg + m4a, Android ogg, iOS caf); each file
              exists with that sha256, was built from the entry's current source, and lasts under 30 s.
+  list       SOURCES.md is what --write-list writes, so it names where each sound comes from, its licence and every
+             file made of it; and sources/ and dist/ hold no file beyond those it names and dist/build.json.
   versions   against the manifest and build record at <ref> (the base being merged into; default origin/develop):
              a new source needs a new `sound`; a `sound` raised needs a new source; a re-encoded file needs a higher
              `build` (or `sound`); no version goes down. `--against none` says there is no earlier version (the first
@@ -144,6 +147,57 @@ def check_dist(m, b):
         else '%d of %d files present, as recorded, from the current sources, each under %d s' % (len(want), len(want), MAX_MS // 1000))
 
 
+def list_text(m, b):
+    """SOURCES.md: where each sound comes from, its licence, and every file made of it."""
+    files = (b or {}).get('files', {})
+    sounds = m.get('sounds', {})
+    out = [
+        '# Where every sound comes from',
+        '',
+        'Written by `python3 tools/check.py --write-list` from `sounds.json` and `dist/build.json`; do not edit it by hand.',
+        '',
+    ]
+    if all(e.get('origin') == 'original' for e in sounds.values()):
+        out += [
+            'Every sound in this package is original. Each is calculated from a recipe of notes in `tools/synth.py`, which is',
+            'in this package: no recording, no sample, and no ringtone or sound of another product. The script writes the same',
+            'bytes every time, so anyone can make the masters again and compare them with the sums below.',
+            '',
+        ]
+    out += ['## The sounds', '', '| Sound | Origin | Made by | Made from | Licence | sha256 of its master |', '|---|---|---|---|---|---|']
+    for k, e in sounds.items():
+        made = '`%s`' % e['recipe'] if e.get('recipe') else e.get('obtainedFrom', '')
+        out.append('| `%s` | %s | %s | %s | %s | `%s` |' % (k, e.get('origin'), e.get('author'), made, e.get('licence'), e.get('sha256')))
+    out += ['', '## The files', '', 'Each is its sound\'s master in another format, with nothing added. In the iOS file of a sound that loops, the',
+            'master is repeated.', '',
+            '| File | Sound | Format | sha256 |', '|---|---|---|---|']
+    for k in sounds:
+        for rel in (t.format(k=k) for t in TARGETS):
+            rec = files.get(rel, {})
+            out.append('| `dist/%s` | `%s` | %s | `%s` |' % (rel, k, rec.get('codec'), rec.get('sha256')))
+    return '\n'.join(out) + '\n'
+
+
+def check_list(m, b):
+    bad = []
+    path = os.path.join(ROOT, 'SOURCES.md')
+    have = open(path, encoding='utf-8').read() if os.path.isfile(path) else None
+    if have is None:
+        bad.append('no SOURCES.md')
+    elif have != list_text(m, b):
+        bad.append('SOURCES.md is not what --write-list writes')
+    known = {e.get('source') for e in m.get('sounds', {}).values()} | {'dist/build.json'}
+    known |= {'dist/' + t.format(k=k) for k in m.get('sounds', {}) for t in TARGETS}
+    on_disk = [os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, '/')
+               for top in ('sources', 'dist') for d, _, names in os.walk(os.path.join(ROOT, top)) for f in names]
+    extra = sorted(f for f in on_disk if f not in known)
+    if extra:
+        bad.append('on disk, its origin not recorded: %s' % ', '.join(extra))
+    say('list', 'FOUND' if bad else 'CLEAR', '; '.join(bad) if bad
+        else 'SOURCES.md names %d sounds and %d files; %d files on disk, none beyond them'
+        % (len(m.get('sounds', {})), len(m.get('sounds', {})) * len(TARGETS), len(on_disk)))
+
+
 def check_versions(m, b, ref):
     sounds = m.get('sounds', {})
     if ref == 'none':
@@ -202,10 +256,19 @@ def main(argv):
         print('UNEVALUABLE  manifest  sounds.json could not be read: %s' % why)
         return 2
     b, _ = load('dist/build.json')
+    if '--write-list' in argv:
+        if b is None:
+            print('UNEVALUABLE  list  dist/build.json could not be read')
+            return 2
+        with open(os.path.join(ROOT, 'SOURCES.md'), 'w', encoding='utf-8') as f:
+            f.write(list_text(m, b))
+        print('SOURCES.md written')
+        return 0
     check_kinds(m)
     check_entries(m)
     check_sources(m)
     check_dist(m, b)
+    check_list(m, b)
     check_versions(m, b, ref)
     for rule, verdict, line in results:
         print('%-12s %-9s %s' % (verdict, rule, line))

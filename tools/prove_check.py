@@ -73,6 +73,16 @@ def mutate_dist_too_long(d):
     edit_json(os.path.join(d, 'dist', 'build.json'), lambda b: b['files']['ios/ring.caf'].update(durationMs=31000))
 
 
+def mutate_list_licence(d):
+    path = os.path.join(d, 'SOURCES.md')
+    text = open(path, encoding='utf-8').read()
+    open(path, 'w', encoding='utf-8').write(text.replace('| MIT |', '| |', 1))
+
+
+def mutate_list_unrecorded_file(d):
+    shutil.copy(os.path.join(d, 'dist', 'web', 'bell.ogg'), os.path.join(d, 'dist', 'web', 'chime.ogg'))
+
+
 def mutate_sound_without_source(d):
     edit_json(os.path.join(d, 'sounds.json'), lambda m: m['sounds']['ring'].update(sound=2))
 
@@ -93,6 +103,8 @@ CASES = [
     ('sources', mutate_sources),
     ('dist', mutate_dist_missing),
     ('dist', mutate_dist_too_long),
+    ('list', mutate_list_licence),
+    ('list', mutate_list_unrecorded_file),
     ('versions', mutate_sound_without_source),
     ('versions', mutate_source_without_sound),
     ('versions', mutate_reencode_without_build),
